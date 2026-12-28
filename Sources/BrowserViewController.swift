@@ -47,6 +47,7 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate, WKNavi
                         button("chevron.right", #selector(forward)), space(),
                         button("arrow.clockwise", #selector(reload)), space(),
                         button("square.and.arrow.up", #selector(share)), space(),
+                        button("key", #selector(changeCode)), space(),
                         button("lock", #selector(lockNow))]
         navigationController?.isToolbarHidden = false
 
@@ -90,6 +91,8 @@ final class BrowserViewController: UIViewController, UITextFieldDelegate, WKNavi
     @objc private func forward() { web.goForward() }
     @objc private func reload() { web.reload() }
     @objc private func lockNow() { (UIApplication.shared.delegate as? AppDelegate)?.lock() }
+
+    @objc private func changeCode() { (UIApplication.shared.delegate as? AppDelegate)?.changeCode() }
 
     @objc private func share(_ sender: UIBarButtonItem) {
         guard let url = web.url else { return }

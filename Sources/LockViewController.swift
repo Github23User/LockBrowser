@@ -11,6 +11,7 @@ final class LockViewController: UIViewController {
     private var op: String?
     private var firstCode: String?
     private var context: LAContext?
+    private var changing = 0          // 0 no, 1 current code, 2 new code
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -66,9 +67,14 @@ final class LockViewController: UIViewController {
 
     func prepare() {
         context?.invalidate()
-        entry = ""; stored = nil; op = nil; firstCode = nil
+        entry = ""; stored = nil; op = nil; firstCode = nil; changing = 0
         display.text = "0"
         hint.text = Passcode.isSet ? " " : "Set code: 6+ digits, then ="
+    }
+
+    func startChange() {
+        changing = 1
+        hint.text = "Current code, then ="
     }
 
     @objc private func tapped(_ sender: UIButton) {
@@ -82,6 +88,7 @@ final class LockViewController: UIViewController {
             if shown.isEmpty || shown.hasPrefix(".") { shown = "0" + shown }
             display.text = shown
         case "C":
+            if changing > 0 { prepare(); onUnlock?(); return }
             entry = ""; stored = nil; op = nil
             display.text = "0"
         case "±", "%":
@@ -90,8 +97,14 @@ final class LockViewController: UIViewController {
             if op == nil { stored = v } else { entry = String(v) }
             show(v)
         case "=":
-            if !Passcode.isSet { return setUp() }
-            if op == nil && tryUnlock(entry) { return }
+            if !Passcode.isSet || changing == 2 { return setUp() }
+            if changing == 1 {
+                if tryUnlockCode(entry) { changing = 2; hint.text = "New code, then =" }
+                else { hint.text = "Wrong code" }
+                entry = ""; display.text = "0"
+                return
+            }
+            if op == nil && tryUnlockCode(entry) { context?.invalidate(); onUnlock?(); return }
             calculate()
         default:
             if op != nil && !entry.isEmpty { calculate() }
@@ -144,7 +157,7 @@ final class LockViewController: UIViewController {
     }
 
     // Fails silently so it still looks like a calculator
-    private func tryUnlock(_ code: String) -> Bool {
+    private func tryUnlockCode(_ code: String) -> Bool {
         guard code.count >= 6, code.allSatisfy({ $0.isNumber }) else { return false }
         let defaults = UserDefaults.standard
         let now = Date().timeIntervalSince1970
@@ -152,8 +165,6 @@ final class LockViewController: UIViewController {
         if Passcode.check(code) {
             defaults.set(0, forKey: "fails")
             Passcode.fingerprints = touchIDContext()?.evaluatedPolicyDomainState
-            context?.invalidate()
-            onUnlock?()
             return true
         }
         let fails = defaults.integer(forKey: "fails") + 1
@@ -173,7 +184,7 @@ final class LockViewController: UIViewController {
     }
 
     @objc private func held(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, Passcode.isSet, let c = touchIDContext(),
+        guard gesture.state == .began, changing == 0, Passcode.isSet, let c = touchIDContext(),
               let known = Passcode.fingerprints, known == c.evaluatedPolicyDomainState else { return }
         context = c
         c.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,

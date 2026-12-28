@@ -38,6 +38,11 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         lockWindow = w
     }
 
+    func changeCode() {
+        lock()
+        lockScreen.startChange()
+    }
+
     func applicationWillResignActive(_ application: UIApplication) {
         guard let window = window else { return }
         shade.frame = window.bounds
